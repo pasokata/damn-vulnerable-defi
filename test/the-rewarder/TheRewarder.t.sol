@@ -148,7 +148,68 @@ contract TheRewarderChallenge is Test {
      * CODE YOUR SOLUTION HERE
      */
     function test_theRewarder() public checkSolvedByPlayer {
-        
+        // Calculate roots for DVT and WETH distributions
+        bytes32[] memory dvtLeaves = _loadRewards("/test/the-rewarder/dvt-distribution.json");
+        bytes32[] memory wethLeaves = _loadRewards("/test/the-rewarder/weth-distribution.json");
+        merkle = new Merkle();
+
+        (Reward memory dvtReward, uint256 i) = playerReward("/test/the-rewarder/dvt-distribution.json");
+        (Reward memory wethReward, uint256 j) = playerReward("/test/the-rewarder/weth-distribution.json");
+
+        // Set DVT and WETH as tokens to claim
+        IERC20[] memory tokensToClaim = new IERC20[](2);
+        tokensToClaim[0] = IERC20(address(dvt));
+        tokensToClaim[1] = IERC20(address(weth));
+
+        uint256 s1 = dvt.balanceOf(address(distributor)) / dvtReward.amount;
+        uint256 s2 = weth.balanceOf(address(distributor)) / wethReward.amount;
+
+        // Create Alice's claims
+        Claim[] memory claims = new Claim[](s1 + s2);
+
+        {
+            Claim memory c = Claim({
+                batchNumber: 0, // claim corresponds to first DVT batch
+                amount: dvtReward.amount,
+                tokenIndex: 0, // claim corresponds to first token in `tokensToClaim` array
+                proof: merkle.getProof(dvtLeaves, i) // Alice's address is at index 2
+            });
+
+            for (uint256 k = 0; k < s1; k++) {
+                claims[k] = c;
+            }
+        }
+        {
+            // And then, the WETH claim
+            Claim memory c = Claim({
+                batchNumber: 0, // claim corresponds to first WETH batch
+                amount: wethReward.amount,
+                tokenIndex: 1, // claim corresponds to second token in `tokensToClaim` array
+                proof: merkle.getProof(wethLeaves, j) // Alice's address is at index 2
+            });
+
+            for (uint256 k = 0; k < s2; k++) {
+                claims[k + s1] = c;
+            }
+        }
+        distributor.claimRewards({inputClaims: claims, inputTokens: tokensToClaim});
+        dvt.transfer(recovery, dvt.balanceOf(player));
+        weth.transfer(recovery, weth.balanceOf(player));
+    }
+
+    function playerReward(string memory path) public returns (Reward memory, uint256) {
+        //string memory dvt_path = "/test/the-rewarder/dvt-distribution.json";
+        // string memory wth_path = ("/test/the-rewarder/weth-distribution.json");
+        Reward[] memory rewards =
+            abi.decode(vm.parseJson(vm.readFile(string.concat(vm.projectRoot(), path))), (Reward[]));
+        assertEq(rewards.length, BENEFICIARIES_AMOUNT);
+
+        for (uint256 i = 0; i < BENEFICIARIES_AMOUNT; i++) {
+            if (rewards[i].beneficiary == player) {
+                return (rewards[i], i);
+            }
+        }
+        revert("Player address not found");
     }
 
     /**
